@@ -1,0 +1,25 @@
+#!/bin/bash
+# Map one demultiplexed L. reducta sample to the L. reducta reference genome
+# (haplotype 1 assembly, GCA_964271765.1) with BWA-MEM2, then sort and index with SAMtools.
+# One job was submitted per sample; set SAMPLE to the sample ID, e.g.:
+#   qsub -v SAMPLE=AB101-15_Red_red 02_map_reducta_bwamem2.pbs
+#PBS -N bwamem2_map
+#PBS -l select=1:ncpus=1:mem=20gb:scratch_local=100gb
+#PBS -l walltime=01:00:00
+
+trap 'clean_scratch' TERM EXIT
+cd "$SCRATCHDIR" || exit 1
+
+module load bwa-mem2
+module load samtools
+
+ref_genome=/storage/plzen1/home/m_stjepanovic/reference_genome/GCA_964271765.1_ilLimRedu1.hap1.1_genomic.fna
+output_dir=/storage/plzen1/home/m_stjepanovic/BWA_map
+read1=/storage/plzen1/home/m_stjepanovic/Demultiplex_data/output/${SAMPLE}.1.fq.gz
+read2=/storage/plzen1/home/m_stjepanovic/Demultiplex_data/output/${SAMPLE}.2.fq.gz
+
+bwa-mem2 mem -t 1 "$ref_genome" "$read1" "$read2" | samtools view -b - > "${SAMPLE}.bam"
+samtools sort -@ 1 -o "${SAMPLE}_sorted.bam" "${SAMPLE}.bam"
+samtools index "${SAMPLE}_sorted.bam"
+
+mv "${SAMPLE}_sorted.bam" "${SAMPLE}_sorted.bam.bai" "$output_dir/"
